@@ -1,0 +1,80 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+
+    function isValidZone(data) {
+      return data.keys().hasAll(['name', 'status', 'lastUpdated', 'updatedBy', 'updatedByEmail']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.status in ['ON', 'OFF'] &&
+             data.lastUpdated == request.time &&
+             data.updatedBy == request.auth.uid &&
+             data.updatedByEmail is string;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'email']) &&
+             data.displayName is string && data.displayName.size() <= 100 &&
+             data.email == request.auth.token.email;
+    }
+
+    function isValidLog(data) {
+      return data.keys().hasAll(['zoneId', 'status', 'timestamp', 'userId', 'updatedByEmail']) &&
+             data.zoneId is string &&
+             data.status in ['ON', 'OFF'] &&
+             data.timestamp == request.time &&
+             data.userId == request.auth.uid &&
+             data.updatedByEmail is string;
+    }
+
+    // --- Collection Routes ---
+
+    match /zones/{zoneId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      
+      allow create: if isSignedIn() && isValidId(zoneId) && isValidZone(incoming());
+      
+      allow update: if isSignedIn() && isValidId(zoneId) && 
+                      isValidZone(incoming()) &&
+                      incoming().name == existing().name; // Name is immutable
+
+      match /logs/{logId} {
+        allow get: if isSignedIn();
+        allow list: if isSignedIn();
+        allow create: if isSignedIn() && isValidId(logId) && isValidLog(incoming());
+        // Logs are immutable
+      }
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && (request.auth.uid == userId);
+      allow create: if isSignedIn() && (request.auth.uid == userId) && isValidUser(incoming());
+      allow update: if isSignedIn() && (request.auth.uid == userId) && 
+                      isValidUser(incoming()) &&
+                      incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredZoneId', 'photoURL']);
+    }
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "entities": {
+    "Zone": {
+      "title": "Zone",
+      "description": "A transformer zone or village area",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "status": { "type": "string", "enum": ["ON", "OFF"] },
+        "lastUpdated": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string" },
+        "updatedByEmail": { "type": "string" }
+      },
+      "required": ["name", "status", "lastUpdated", "updatedBy"]
+    },
+    "User": {
+      "title": "User",
+      "description": "App user profile",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "preferredZoneId": { "type": "string" }
+      },
+      "required": ["displayName", "email"]
+    },
+    "StatusLog": {
+      "title": "Status Log",
+      "description": "Historical log of power status changes",
+      "type": "object",
+      "properties": {
+        "zoneId": { "type": "string" },
+        "status": { "type": "string", "enum": ["ON", "OFF"] },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "userId": { "type": "string" }
+      },
+      "required": ["zoneId", "status", "timestamp", "userId"]
+    }
+  },
+  "firestore": {
+    "/zones/{zoneId}": {
+      "schema": "Zone",
+      "description": "Master status for a specific transformer zone"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and settings"
+    },
+    "/zones/{zoneId}/logs/{logId}": {
+      "schema": "StatusLog",
+      "description": "History of updates for this zone"
+    }
+  }
+}
